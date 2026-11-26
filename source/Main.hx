@@ -187,6 +187,7 @@ class Main {
     static var fileBool = false;
     static var genFilePath: String = null;
     static var excludeLibs: Map<String, Bool> = new Map();
+    static var prebuiltLibs: Map<String, Bool> = new Map();
 
     public static function main() {
         var args = Sys.args();
@@ -228,12 +229,19 @@ class Main {
                 // generate every package
                 args = libs;
             } else {
-                for (lib in libs) excludeLibs[lib] = true;
+                for (lib in libs) {
+                    excludeLibs[lib] = true;
+                    prebuiltLibs[lib] = true;
+                }
             }
         }
         // add wildcard import to every import
         initLibs = args.map(lib -> lib.endsWith("/...") ? lib : lib + "/...");
         genLibs(initLibs.copy(), output);
+    }
+
+    public static function canReference(lib: String): Bool {
+        return prebuiltLibs.exists(lib) || willGenerate(lib);
     }
 
     public static function willGenerate(lib: String): Bool {
@@ -736,7 +744,7 @@ class Main {
         var fullPkgPath = pkgPath.length > 0 ? '${pkgPath}/${pkgBase}' : pkgBase;
 
         // excluded packages that are derived from non excluded ones, are treated as Dynamic
-        if (!willGenerate(fullPkgPath)) {
+        if (!canReference(fullPkgPath)) {
             return "Dynamic";
         }
 
@@ -769,7 +777,7 @@ class Main {
             var namedObj = TypeHelper.typeAs(t, Named).obj();
             if (namedObj != null) {
                 var pkg = namedObj.value.pkg();
-                if (pkg != null && !willGenerate(pkg.value.path())) {
+                if (pkg != null && !canReference(pkg.value.path())) {
                     return "Dynamic";
                 }
             }
