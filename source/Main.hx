@@ -339,7 +339,8 @@ class Main {
     static function isGeneratableType(t: go.go.types.Type): Bool {
         if (TypeHelper.isNamedType(t)) {
             var named = TypeHelper.typeAs(t, Named);
-            if (named.obj().value.pkg()) {
+            var pkg = named.obj().value.pkg();
+            if (pkg != null) {
                 return true;
             }
             if (named.obj().value.exported()) {
