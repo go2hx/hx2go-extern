@@ -154,6 +154,7 @@ class Main {
         }
         var cmd = Exec.command("go", "get", lib);
         cmd.dir = dir;
+        cmd.stderr = Os.stderr;
 
         var err = cmd.run();
         if (err != null) {
