@@ -340,7 +340,7 @@ class Main {
         if (TypeHelper.isNamedType(t)) {
             var named = TypeHelper.typeAs(t, Named);
             var pkg = named.obj().value.pkg();
-            if (pkg != null) {
+            if (pkg == null) {
                 return true;
             }
             if (named.obj().value.exported()) {
