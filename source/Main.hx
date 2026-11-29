@@ -242,7 +242,7 @@ class Main {
     }
 
     public static function canReference(lib: String): Bool {
-        return prebuiltLibs.exists(lib) || willGenerate(lib);
+        return prebuiltLibs.exists(lib) || willGenerate(lib) || lib.split("/")[0] != "syscall";
     }
 
     public static function willGenerate(lib: String): Bool {
