@@ -242,7 +242,7 @@ class Main {
     }
 
     public static function canReference(lib: String): Bool {
-        return prebuiltLibs.exists(lib) || willGenerate(lib) || lib.split("/")[0] != "syscall";
+        return (prebuiltLibs.exists(lib) || willGenerate(lib)) && (!stdGenBool || lib.split("/")[0] != "syscall");
     }
 
     public static function willGenerate(lib: String): Bool {
@@ -375,6 +375,7 @@ class Main {
         if (preKey != null && FileSystem.exists(topLevelOut)) {
             var prev = FileSystem.exists(cachePath) ? File.getContent(cachePath) : "";
             if (prev == preKey) {
+                recordModuleVersions(libs, loadDir, output);
                 return;
             }
         }
@@ -385,6 +386,7 @@ class Main {
             }
         }
         var cacheKey = topLevelCacheKey(libs, loadDir);
+        recordModuleVersions(libs, loadDir, output);
 
         // temp work around for func fields (Logf, ParseFile) hitting a wrong nil cast
         var configPtr: Pointer<Config> = null;
@@ -418,6 +420,32 @@ class Main {
         }
     }
     
+    // Writes the exact module@version each lib resolved to in the scratch module, so the
+    // app's go.mod (pinned by go.Init) builds from the same code the externs came from.
+    static function recordModuleVersions(libs: Array<String>, loadDir: String, output: String): Void {
+        var pkgs = libs.filter(lib -> lib.split("/")[0].contains(".")).map(lib -> {
+            var pkg = stripVersionQuery(lib);
+            return pkg.endsWith("/...") ? pkg.substr(0, pkg.length - 4) : pkg;
+        });
+        var path = Path.join([output, ".hx2go_golibs"]);
+        if (pkgs.length == 0) {
+            if (FileSystem.exists(path)) FileSystem.deleteFile(path);
+            return;
+        }
+        var cmd = Exec.command("go", ...["list", "-find", "-f", "{{.Module.Path}}@{{.Module.Version}}"].concat(pkgs));
+        cmd.dir = loadDir;
+        cmd.stderr = Os.stderr;
+        var out: String = Syntax.code("string({0})", cmd.output().sure());
+        var mods = [];
+        for (line in out.split("\n")) {
+            line = line.trim();
+            if (line != "" && !line.endsWith("@") && !mods.contains(line)) mods.push(line); // no version: replaced by a local dir
+        }
+        mods.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+        Os.mkdirAll(output, Syntax.code("0775")).sure();
+        File.saveContent(path, mods.join("\n"));
+    }
+
     static function topLevelCacheKey(libs: Array<String>, loadDir: String): String {
         var goMod = Path.join([loadDir, "go.mod"]);
         var goSum = Path.join([loadDir, "go.sum"]);
