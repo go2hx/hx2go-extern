@@ -29,8 +29,6 @@ import go.go.doc.Value as DocValue;
 import go.go.doc.Func as DocFunc;
 import go.Pointer;
 import go.Os;
-import go.os.exec.Cmd;
-import go.os.Exec;
 import go.Go;
 import go.haxe.HxArray;
 import go.haxe.HxDynamic;
@@ -41,7 +39,7 @@ using StringTools;
 class Main {
 
     public static var topLevelName: String = "go";
-    public static var scratchDir: String = null;
+    public static var modDir: String = null;
     public static var currentLib: String = null;
 
     // documentation for the current package, keyed by name (see docKey), rebuilt per package
@@ -123,44 +121,11 @@ class Main {
     }
 
 
-    static function ensureScratchModule(): String {
-        if (scratchDir != null) return scratchDir;
-
-        var dir = Os.tempDir() + "/hx2go-extern-scratch";
-        Os.mkdirAll(dir, Syntax.code("0775"));
-
-        var res = Os.stat(dir + "/go.mod");
-        if (res.tuple().error != null) {
-            var cmd = Exec.command("go", "mod", "init", "scratch");
-            cmd.dir = dir;
-            cmd.run();
-        }
-
-        scratchDir = dir;
-        return dir;
-    }
-
     static function stripVersionQuery(lib: String): String {
         var at = lib.indexOf("@");
         if (at == -1) return lib;
         var slash = lib.indexOf("/", at);
         return slash == -1 ? lib.substr(0, at) : lib.substr(0, at) + lib.substr(slash);
-    }
-
-    static function ensureDependency(lib: String): Void {
-        var dir = ensureScratchModule();
-        if (lib.endsWith("/...")) {
-            lib = lib.substr(0, lib.length - 4);
-        }
-        var cmd = Exec.command("go", "get", lib);
-        cmd.dir = dir;
-        cmd.stderr = Os.stderr;
-
-        var err = cmd.run();
-        if (err != null) {
-            Sys.println('failed to fetch $lib: ${err.error()}');
-            Sys.exit(1);
-        }
     }
 
     public static function toHaxeCaseWithUnderscore(input: String): String {
@@ -187,21 +152,29 @@ class Main {
     static var stdGenBool = false;
     static var fileBool = false;
     static var genFilePath: String = null;
+    static var modDirBool = false;
     static var excludeLibs: Map<String, Bool> = new Map();
     static var prebuiltLibs: Map<String, Bool> = new Map();
 
     public static function main() {
         var args = Sys.args();
         if (args.length < 2) {
-            Sys.println("Usage: hx2go-extern <lib>... <output>");
+            Sys.println("Usage: hx2go-extern [-stdgen] [-genfile <file>] -moddir <dir with go.mod> <lib>... <output> <cwd>");
             Sys.exit(1);
         }
         for (arg in args.copy()) {
+            // values
             if (fileBool && genFilePath == null) {
                 genFilePath = arg;
                 args.remove(arg);
                 continue;
             }
+            if (modDirBool && modDir == null) {
+                modDir = arg;
+                args.remove(arg);
+                continue;
+            }
+            // keys
             switch arg {
                 case "-stdgen", "--stdgen":
                     stdGenBool = true;
@@ -209,6 +182,9 @@ class Main {
                     args.remove(arg);
                 case "-genfile", "--genfile":
                     fileBool = true;
+                    args.remove(arg);
+                case "-moddir", "--moddir":
+                    modDirBool = true;
                     args.remove(arg);
             }
         }
@@ -367,32 +343,23 @@ class Main {
     }
 
     static function genLibs(libs: Array<String>, output: String): Void {
-        var loadDir = ensureScratchModule();
+        if (modDir == null) {
+            Sys.println("missing -moddir [dir]/go.mod");
+            Sys.exit(1);
+        }
 
         var cachePath = Path.join([output, ".hx2go_extern_cache"]);
         var topLevelOut = Path.join([output, topLevelName]);
-        var preKey = topLevelCacheKey(libs, loadDir);
-        if (preKey != null && FileSystem.exists(topLevelOut)) {
-            var prev = FileSystem.exists(cachePath) ? File.getContent(cachePath) : "";
-            if (prev == preKey) {
-                recordModuleVersions(libs, loadDir, output);
-                return;
-            }
+        var cacheKey = topLevelCacheKey(libs);
+        if (FileSystem.exists(topLevelOut) && FileSystem.exists(cachePath) && File.getContent(cachePath) == cacheKey) {
+            return;
         }
-
-        for (lib in libs) {
-            if (lib.split("/")[0].contains(".")) {
-                ensureDependency(lib);
-            }
-        }
-        var cacheKey = topLevelCacheKey(libs, loadDir);
-        recordModuleVersions(libs, loadDir, output);
 
         // temp work around for func fields (Logf, ParseFile) hitting a wrong nil cast
         var configPtr: Pointer<Config> = null;
         Syntax.code(
             "{0} = &packages.Config{ Mode: packages.NeedName | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedSyntax | packages.NeedFiles | packages.NeedImports | packages.NeedDeps, Dir: {1}, Tests: false, Env: append(os.Environ(), \"CGO_ENABLED=1\") }",
-            configPtr, loadDir
+            configPtr, modDir
         );
 
         // go get accepts module@version, but Packages.load does not
@@ -414,50 +381,15 @@ class Main {
             }
         }
 
-        if (cacheKey != null) {
-            Os.mkdirAll(output, Syntax.code("0775")).sure();
-            File.saveContent(cachePath, cacheKey);
-        }
-    }
-    
-    // Writes the exact module@version each lib resolved to in the scratch module, so the
-    // app's go.mod (pinned by go.Init) builds from the same code the externs came from.
-    static function recordModuleVersions(libs: Array<String>, loadDir: String, output: String): Void {
-        var pkgs = libs.filter(lib -> lib.split("/")[0].contains(".")).map(lib -> {
-            var pkg = stripVersionQuery(lib);
-            return pkg.endsWith("/...") ? pkg.substr(0, pkg.length - 4) : pkg;
-        });
-        var path = Path.join([output, ".hx2go_golibs"]);
-        if (pkgs.length == 0) {
-            if (FileSystem.exists(path)) FileSystem.deleteFile(path);
-            return;
-        }
-        var cmd = Exec.command("go", ...["list", "-find", "-f", "{{.Module.Path}}@{{.Module.Version}}"].concat(pkgs));
-        cmd.dir = loadDir;
-        cmd.stderr = Os.stderr;
-        var out: String = Syntax.code("string({0})", cmd.output().sure());
-        var mods = [];
-        for (line in out.split("\n")) {
-            line = line.trim();
-            if (line != "" && !line.endsWith("@") && !mods.contains(line)) mods.push(line); // no version: replaced by a local dir
-        }
-        mods.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
         Os.mkdirAll(output, Syntax.code("0775")).sure();
-        File.saveContent(path, mods.join("\n"));
+        File.saveContent(cachePath, cacheKey);
     }
 
-    static function topLevelCacheKey(libs: Array<String>, loadDir: String): String {
-        var goMod = Path.join([loadDir, "go.mod"]);
-        var goSum = Path.join([loadDir, "go.sum"]);
-        if (!FileSystem.exists(goMod)) {
-            return null;
-        }
+    static function topLevelCacheKey(libs: Array<String>): String {
         var sorted = libs.copy();
         sorted.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
-        var parts = [sorted.join("\n")];
-        parts.push(Md5.encode(File.getContent(goMod)));
-        parts.push(FileSystem.exists(goSum) ? Md5.encode(File.getContent(goSum)) : "");
-        return Md5.encode(parts.join("$|"));
+        var goMod = File.getContent(Path.join([modDir, "go.mod"]));
+        return Md5.encode(sorted.join("\n") + goMod);
     }
 
     static function collectPkgs(entry: Pointer<Package>, all: Map<String, Pointer<Package>>): Void {
