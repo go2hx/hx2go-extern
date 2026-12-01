@@ -218,7 +218,10 @@ class Main {
     }
 
     public static function canReference(lib: String): Bool {
-        return (prebuiltLibs.exists(lib) || willGenerate(lib)) && (!stdGenBool || lib.split("/")[0] != "syscall");
+        if (lib.split("/")[0] == "syscall") {
+            return false;
+        }
+        return prebuiltLibs.exists(lib) || willGenerate(lib);
     }
 
     public static function willGenerate(lib: String): Bool {
