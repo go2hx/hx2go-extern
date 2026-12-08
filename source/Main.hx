@@ -207,6 +207,9 @@ class Main {
                 args = libs;
             } else {
                 for (lib in libs) {
+                    // generate locally
+                    if (isSyscall(lib)) 
+                        continue;
                     excludeLibs[lib] = true;
                     prebuiltLibs[lib] = true;
                 }
@@ -217,10 +220,11 @@ class Main {
         genLibs(initLibs.copy(), output);
     }
 
+    static function isSyscall(lib: String): Bool {
+        return lib.split("/")[0] == "syscall";
+    }
+
     public static function canReference(lib: String): Bool {
-        if (lib.split("/")[0] == "syscall") {
-            return false;
-        }
         return prebuiltLibs.exists(lib) || willGenerate(lib);
     }
 
@@ -229,7 +233,7 @@ class Main {
             return false;
         }
         var parts = lib.split("/");
-        if (stdGenBool && parts.length > 0 && parts[0] == "syscall") {
+        if (stdGenBool && isSyscall(lib)) {
             return false;
         }
         if (parts.contains("internal")) {
