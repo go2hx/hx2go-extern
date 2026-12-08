@@ -436,8 +436,8 @@ class Main {
 
         var outputs: Map<String, GenOutput> = new Map();
 
-        function getOutput(name: String): GenOutput {
-            if (name == lib.split("/").pop()) {
+        function getOutput(name: String, isPackage: Bool = false): GenOutput {
+            if (isPackage && name == lib.split("/").pop()) {
                 name = "@package";
             }
 
@@ -475,7 +475,7 @@ class Main {
                 var func = TypeHelper.typeAs(obj, Func);
                 var sig = func.signature().value;
                 var recv = sig.recv();
-                var buf = getOutput(entry.value.name).staticFunctions;
+                var buf = getOutput(entry.value.name, true).staticFunctions;
 
                 // var typeParams = sig.typeParams().value;
                 var params = sig.params()?.value ?? null;
@@ -495,7 +495,7 @@ class Main {
                     continue;
                 }
 
-                var buf = getOutput(entry.value.name).staticVars;
+                var buf = getOutput(entry.value.name, true).staticVars;
                 var name = v.name();
                 var type = v.type();
 
@@ -510,7 +510,7 @@ class Main {
                     continue;
                 }
 
-                var buf = getOutput(entry.value.name).consts;
+                var buf = getOutput(entry.value.name, true).consts;
 
                 var name = c.name();
                 var type = c.type();
@@ -637,7 +637,7 @@ class Main {
 
             for (idx in 0...results.len()) {
                 var name = results.at(idx).value.name();
-                if (name == "") {
+                if (name == "" || name == "_") {
                     name = 'p${unnamed++}';
                 }
 
@@ -691,7 +691,7 @@ class Main {
 
             var v = args.at(i).value;
             var n = v.name();
-            if (n == "") {
+            if (n == "" || n == "_") {
                 n = 'p${idx++}';
             }
 
