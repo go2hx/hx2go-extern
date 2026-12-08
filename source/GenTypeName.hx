@@ -3,7 +3,7 @@ import go.Syntax;
 import go.Map;
 
 class GenTypeName {
-    public static function gen(obj:Object, getOutput:String->GenOutput) {
+    public static function gen(obj:Object, getOutput:(name:String, ?isPackage:Bool)->GenOutput) {
         var type = TypeHelper.typeAs(obj, TypeName);
         var typeName = obj.name();
 
