@@ -82,6 +82,11 @@ class Sanitize {
     public static function segment(seg: String): String {
         seg = seg.split(".").join("_");
         seg = seg.split("-").join("_");
+		
+        var c = StringTools.fastCodeAt(seg, 0);
+        if (c >= "0".code && c <= "9".code) {
+            seg = "pkg" + seg;
+        }
         return seg;
     }
 
