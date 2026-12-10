@@ -153,13 +153,14 @@ class Main {
     static var fileBool = false;
     static var genFilePath: String = null;
     static var modDirBool = false;
+    public static var cgoBool = false;
     static var excludeLibs: Map<String, Bool> = new Map();
     static var prebuiltLibs: Map<String, Bool> = new Map();
 
     public static function main() {
         var args = Sys.args();
         if (args.length < 2) {
-            Sys.println("Usage: hx2go-extern [-stdgen] [-genfile <file>] -moddir <dir with go.mod> <lib>... <output> <cwd>");
+            Sys.println("Usage: hx2go-extern [-stdgen] [-cgo] [-genfile <file>] -moddir <dir with go.mod> <lib>... <output> <cwd>");
             Sys.exit(1);
         }
         for (arg in args.copy()) {
@@ -185,6 +186,9 @@ class Main {
                     args.remove(arg);
                 case "-moddir", "--moddir":
                     modDirBool = true;
+                    args.remove(arg);
+                case "-cgo", "--cgo":
+                    cgoBool = true;
                     args.remove(arg);
             }
         }
@@ -369,6 +373,10 @@ class Main {
             configPtr, modDir
         );
 
+        if (!cgoBool) {
+            Syntax.code('{0}.BuildFlags = []string{"-compiled=false"}', configPtr);
+        }
+
         // go get accepts module@version, but Packages.load does not
         var loadLibs = libs.map(stripVersionQuery);
         var entries = Packages.load(configPtr, ...loadLibs).sure();
@@ -396,7 +404,7 @@ class Main {
         var sorted = libs.copy();
         sorted.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
         var goMod = File.getContent(Path.join([modDir, "go.mod"]));
-        return Md5.encode(sorted.join("\n") + goMod);
+        return Md5.encode(sorted.join("\n") + goMod + (cgo ? "+cgo" : "-cgo"));
     }
 
     static function collectPkgs(entry: Pointer<Package>, all: Map<String, Pointer<Package>>): Void {

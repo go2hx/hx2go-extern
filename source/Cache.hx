@@ -11,6 +11,6 @@ class Cache {
         checksums.sort((a, b) -> {
             return a > b ? -1 : 1;
         });
-        return Md5.encode(checksums.join("$|"));
+        return Md5.encode(checksums.join("$|") + (Main.cgoBool ? "+cgo" : "-cgo"));
     }
 }
