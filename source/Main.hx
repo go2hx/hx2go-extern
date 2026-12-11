@@ -251,76 +251,34 @@ class Main {
     }
 
     
-    // handle net/http.CookieJar and net/http/cookiejar
-    static var scopeNames: Map<String, Array<String>> = new Map();
-    
+    // handle net/http.CookieJar vs net/http/cookiejar
     static var haxeTypeNameCache: Map<String, String> = new Map();
-    static var libGeneratesTypeNameCache: Map<String, Bool> = new Map();
-
-    static function parentPath(lib: String): String {
-        var idx = lib.lastIndexOf("/");
-        return idx == -1 ? "" : lib.substr(0, idx);
-    }
+    static var generatedTypeNames: Map<String, Bool> = new Map();
 
     static function recordScopeNames(entry: Pointer<Package>): Void {
         var lib = entry.value.pkgPath;
-        if (scopeNames.exists(lib) || entry.value.types == null) {
-            return;
-        }
-
-        var names: Array<String> = [];
         var scope = entry.value.types.value.scope().value;
         for (name in scope.names()) {
-            names.push(name);
+            Syntax.typeSwitch(scope.lookup(name),
+                TypeSwitch.typeCase((_: Pointer<go.go.types.TypeName>) -> {
+                    var className = toPascalCase(name);
+                    while (generatedTypeNames.exists(lib + "\t" + className.toLowerCase())) {
+                        className += "_";
+                    }
+                    haxeTypeNameCache[lib + "\t" + name] = className;
+                    generatedTypeNames[lib + "\t" + className.toLowerCase()] = true;
+                })
+            );
         }
-
-        scopeNames[lib] = names;
     }
 
     static function libGeneratesTypeName(lib: String, className: String): Bool {
-        var names = scopeNames[lib];
-        if (names == null) {
-            return false;
-        }
-        var cacheKey = lib + "\t" + className;
-        if (libGeneratesTypeNameCache.exists(cacheKey)) {
-            return libGeneratesTypeNameCache[cacheKey];
-        }
-        var key = className.toLowerCase();
-        var result = false;
-        for (name in names) {
-            if (haxeTypeName(lib, name).toLowerCase() == key) {
-                result = true;
-                break;
-            }
-        }
-        libGeneratesTypeNameCache[cacheKey] = result;
-        return result;
+        return generatedTypeNames.exists(lib + "\t" + className.toLowerCase());
     }
 
-    // http.http2ClientConnPool vs http.http2clientConnPool)
-    // handle case insensitive file systems
     public static function haxeTypeName(lib: String, name: String): String {
-        var className = toPascalCase(name);
-        var names = scopeNames[lib];
-        if (names == null) {
-            return className;
-        }
-        var cacheKey = lib + "\t" + name;
-        if (haxeTypeNameCache.exists(cacheKey)) {
-            return haxeTypeNameCache[cacheKey];
-        }
-        var key = className.toLowerCase();
-        for (other in names) {
-            if (other == name) {
-                break;
-            }
-            if (toPascalCase(other).toLowerCase() == key) {
-                className += "_";
-            }
-        }
-        haxeTypeNameCache[cacheKey] = className;
-        return className;
+        var cached = haxeTypeNameCache[lib + "\t" + name];
+        return cached != "" ? cached : toPascalCase(name);
     }
 
     static function isGeneratableType(t: go.go.types.Type): Bool {
