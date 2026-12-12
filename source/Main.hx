@@ -403,8 +403,10 @@ class Main {
         var outputs: Map<String, GenOutput> = new Map();
 
         function getOutput(name: String, isPackage: Bool = false): GenOutput {
-            if (isPackage && name == lib.split("/").pop()) {
-                name = "@package";
+            if (isPackage) {
+                // package name matches the last path segment: class goes in the parent dir,
+                // otherwise (e.g. ebiten/v2, generic-list-go = "list") it goes in the package dir
+                name = name == lib.split("/").pop() ? "@package" : "@holder:" + name;
             }
 
             if (!outputs.exists(name)) {
@@ -497,7 +499,13 @@ class Main {
             var buf = new StringBuf();
             var out = outputs[file];
             var isPkg = false;
+            var isHolder = false;
             var relLib = lib;
+
+            if (file.startsWith("@holder:")) {
+                file = file.substr("@holder:".length);
+                isHolder = true;
+            }
 
             if (file == "@package") {
                 var parts = lib.split("/");
@@ -507,7 +515,11 @@ class Main {
             }
 
             // if os.File and os.file add "_" suffix to unexported type variant
-            var className = isPkg ? toPascalCase(file) : haxeTypeName(lib, file);
+            var className = isPkg || isHolder ? toPascalCase(file) : haxeTypeName(lib, file);
+            // don't overwrite a same-named type in this package (package list has type List)
+            if (isHolder && libGeneratesTypeName(lib, className)) {
+                className += "_";
+            }
             if (className != file) {
                 // the parent's types own the directory this package class lands in
                 if (isPkg && libGeneratesTypeName(relLib, className)) {
