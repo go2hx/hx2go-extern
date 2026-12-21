@@ -571,7 +571,7 @@ class Main {
                 buf.add(out.staticVars.toString());
                 buf.add(out.instanceVars.toString());
                 if (out.staticVars.length > 0 || out.instanceVars.length > 0) buf.add('\n');
-                if (out.ctorParams.length > 0) {
+                if (out.isStruct) {
                     var ctorParams = out.ctorParams.copy();
                     for (i in 0...ctorParams.length) {
                         var value = out.ctorValues[i];
