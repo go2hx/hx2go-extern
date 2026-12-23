@@ -362,7 +362,8 @@ class Main {
         var sorted = libs.copy();
         sorted.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
         var goMod = File.getContent(Path.join([modDir, "go.mod"]));
-        return Md5.encode(sorted.join("\n") + goMod + (cgoBool ? "+cgo" : "-cgo"));
+        var platform = (Sys.getEnv("GOOS") ?? "") + "/" + (Sys.getEnv("GOARCH") ?? "");
+        return Md5.encode(sorted.join("\n") + goMod + (cgoBool ? "+cgo" : "-cgo") + platform);
     }
 
     static function collectPkgs(entry: Pointer<Package>, all: Map<String, Pointer<Package>>): Void {
