@@ -50,6 +50,20 @@ class Main {
         return owner == "" ? name : owner + "." + name;
     }
 
+    public static function genConstType(c: go.Pointer<go.go.types.Const>): String {
+        if (c.value.type().string() != "untyped int") {
+            return genType(c.value.type());
+        }
+
+        var val = c.value.val();
+        var i64 = go.go.Constant.int64Val(val);
+        if (i64.p1) {
+            return i64.p0 >= go.Math.minInt32 && i64.p0 <= go.Math.maxInt32 ? "go.GoInt" : "go.Int64";
+        }
+
+        return go.go.Constant.uint64Val(val).p1 ? "go.UInt64" : "Float";
+    }
+    
     public static function getDoc(owner: String, name: String): String {
         var k = docKey(owner, name);
         return docs.exists(k) ? docs[k] : "";
@@ -480,12 +494,10 @@ class Main {
                 }
 
                 var buf = getOutput(entry.value.name, true).consts;
-
                 var name = c.name();
-                var type = c.type();
 
                 buf.add(docComment(getDoc("", name), '    '));
-                buf.add('    @:native("${name}") static final ${Sanitize.name(toHaxeCaseWithUnderscore(name))}: ${genType(type)};\n');
+                buf.add('    @:native("${name}") static final ${Sanitize.name(toHaxeCaseWithUnderscore(name))}: ${genConstType(c)};\n');
             }
 
             untyped __go__("default:"); {
