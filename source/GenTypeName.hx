@@ -143,30 +143,30 @@ class GenTypeName {
 
     static function getTypeDefaultValue(t:go.go.types.Type):String {
         var isNamed = false;
-        Syntax.code("if _, ok := {0}.(*types.Named); ok { {1} = true }", t, isNamed);
-        Syntax.code("if _, ok := {0}.(*types.Alias); ok { {1} = true }", t, isNamed);
+        untyped __go__("if _, ok := {0}.(*types.Named); ok { {1} = true }", t, isNamed);
+        untyped __go__("if _, ok := {0}.(*types.Alias); ok { {1} = true }", t, isNamed);
 
         t.underlying();
         var s = "";
-        Syntax.code("switch u := {0}.(type) {", t.underlying());
-        Syntax.code("case *types.Pointer, *types.Slice, *types.Map, *types.Chan, *types.Signature, *types.Interface:"); 
+        untyped __go__("switch u := {0}.(type) {", t.underlying());
+        untyped __go__("case *types.Pointer, *types.Slice, *types.Map, *types.Chan, *types.Signature, *types.Interface:"); 
             s = 'null';
-        Syntax.code("case *types.Basic:");
-            Syntax.code("switch u.Kind() {");
-            Syntax.code("case types.UnsafePointer:");
+        untyped __go__("case *types.Basic:");
+            untyped __go__("switch u.Kind() {");
+            untyped __go__("case types.UnsafePointer:");
                 s = "null";
-            Syntax.code("case types.Bool:");
+            untyped __go__("case types.Bool:");
                 s = isNamed ? "cast false" : "false";
-            Syntax.code("case types.String:");
+            untyped __go__("case types.String:");
                 s = isNamed ? 'cast ""' : '""';
-            Syntax.code("case types.Float32, types.Float64:");
+            untyped __go__("case types.Float32, types.Float64:");
                 s = isNamed ? 'cast 0.0' : '0.0';
-            Syntax.code("default:");
-                Syntax.code("_ = u");
+            untyped __go__("default:");
+                untyped __go__("_ = u");
                 s = isNamed ? "cast 0" : "0";
-            Syntax.code("}");
-        Syntax.code("case *types.TypeParam:");
-        Syntax.code("}");
+            untyped __go__("}");
+        untyped __go__("case *types.TypeParam:");
+        untyped __go__("}");
         return s;
     }
 

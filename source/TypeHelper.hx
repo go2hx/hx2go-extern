@@ -15,14 +15,14 @@ class TypeHelper {
 
     public static function isNamedType(t:go.go.types.Type): Bool {
         var isNamed = false;
-        Syntax.code("if _, ntOk := t.(*types.Named); ntOk { isNamed = true; }");
+        untyped __go__("if _, ntOk := t.(*types.Named); ntOk { isNamed = true; }");
 
         return isNamed;
     }
 
     public static function isAliasType(t: go.go.types.Type): Bool {
         var isAlias = false;
-        Syntax.code("if _, ok := t.(*types.Alias); ok { isAlias = true; }");
+        untyped __go__("if _, ok := t.(*types.Alias); ok { isAlias = true; }");
 
         return isAlias;
     }
@@ -53,7 +53,7 @@ class TypeHelper {
     public static function isInterfaceType(t:go.go.types.Type):Bool {
         var result = false;
 
-        Syntax.code("
+        untyped __go__("
             if _, ok := t.(*types.Interface); ok {
                 result = true;
             }
@@ -65,7 +65,7 @@ class TypeHelper {
     public static function isTypeParamType(t:go.go.types.Type):Bool {
         var result = false;
 
-        Syntax.code("
+        untyped __go__("
             if _, ok := t.(*types.TypeParam); ok {
                 result = true;
             }
@@ -87,7 +87,7 @@ class TypeHelper {
     public static function isBasicType(t:go.go.types.Type):Bool {
         var result = false;
 
-        Syntax.code("
+        untyped __go__("
             if _, ok := t.(*types.Basic); ok {
                 result = true;
             }
@@ -99,7 +99,7 @@ class TypeHelper {
     public static function isSignature(t:go.go.types.Type):Bool {
         var result = false;
 
-        Syntax.code("
+        untyped __go__("
         if _, ok := t.(*types.Signature); ok {
             result = true;
         }
@@ -111,7 +111,7 @@ class TypeHelper {
     public static function isStructType(t:go.go.types.Type):Bool {
         var result = false;
 
-        Syntax.code("
+        untyped __go__("
         if _, ok := t.(*types.Struct); ok {
             result = true;
         }
@@ -123,7 +123,7 @@ class TypeHelper {
     public static function isArrayType(t:go.go.types.Type):Bool {
         var result = false;
 
-        Syntax.code("
+        untyped __go__("
         if _, ok := t.(*types.Array); ok {
             result = true;
         }
@@ -134,7 +134,7 @@ class TypeHelper {
 
     public static function typeParamSliceElem(t:go.go.types.Type):Null<go.go.types.Type> {
         var elem:go.go.types.Type = null;
-        Syntax.code("
+        untyped __go__("
         if tp, ok := t.(*types.TypeParam); ok {
             if iface, ok := tp.Constraint().Underlying().(*types.Interface); ok {
                 if iface.NumEmbeddeds() == 1 {
@@ -161,7 +161,7 @@ class TypeHelper {
     // so the generator emits such params unconstrained.
     public static function isTypeSetConstraint(t:go.go.types.Type):Bool {
         var result = false;
-        Syntax.code("
+        untyped __go__("
         if iface, ok := t.Underlying().(*types.Interface); ok {
             result = !iface.IsMethodSet()
         }
