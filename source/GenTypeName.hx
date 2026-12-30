@@ -6,17 +6,22 @@ class GenTypeName {
     public static function gen(obj:Object, getOutput:(name:String, ?isPackage:Bool)->GenOutput) {
         var type = TypeHelper.typeAs(obj, TypeName);
         var typeName = obj.name();
+        var t = type.type();
+        var reexport = type.isAlias() && Main.isReexport(t, typeName);
+        if (reexport) {
+            t = go.go.Types.unalias(t);
+        }
 
         var out = getOutput(obj.name());
-        var underlying = TypeHelper.getUnderlying(type.type());
+        var underlying = TypeHelper.getUnderlying(t);
 
-        var resolvedTo = go.go.Types.unalias(type.type());
-        if (resolvedTo == type.type() && TypeHelper.isNamedType(resolvedTo)) {
+        var resolvedTo = go.go.Types.unalias(t);
+        if (resolvedTo == t && TypeHelper.isNamedType(resolvedTo)) {
             var named = TypeHelper.typeAs(resolvedTo, Named);
             resolvedTo = named.underlying();
         }
 
-        out.paramStr = typeParamsStr(type.type());
+        out.paramStr = typeParamsStr(t);
 
         if (TypeHelper.isInterfaceType(underlying)) {
             var iface = TypeHelper.typeAs(underlying, Interface);
@@ -38,13 +43,13 @@ class GenTypeName {
             if (type.isAlias() && (TypeHelper.isNamedType(resolvedTo) || TypeHelper.isBasicType(resolvedTo)) || TypeHelper.isSignature(resolvedTo)) {
                 out.typedefStr = Main.genType(resolvedTo);
             }
-            var isNamed = TypeHelper.isNamedType(type.type());
+            var isNamed = TypeHelper.isNamedType(t);
             var out = getOutput(obj.name());
 
             if (isNamed) {
-                var named = TypeHelper.typeAs(type.type(), Named);
+                var named = TypeHelper.typeAs(t, Named);
 
-                var methodSet = go.go.Types.newMethodSet(Syntax.code("types.NewPointer({0})", type.type()));
+                var methodSet = go.go.Types.newMethodSet(Syntax.code("types.NewPointer({0})", t));
                 var seen = new Map<String, Bool>();
                 for (i in 0...methodSet.len()) {
                     var method = TypeHelper.typeAs(methodSet.at(i).obj(), Func);
@@ -60,7 +65,7 @@ class GenTypeName {
 
                 var tp = named.typeParams();
                 if (tp != null) {
-                    out.paramStr = typeParamsStr(type.type());
+                    out.paramStr = typeParamsStr(t);
                 }
 
                 for (i in 0...methodSet.len()) {

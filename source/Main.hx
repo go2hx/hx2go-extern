@@ -268,19 +268,55 @@ class Main {
     // handle net/http.CookieJar vs net/http/cookiejar
     static var haxeTypeNameCache: Map<String, String> = new Map();
     static var generatedTypeNames: Map<String, Bool> = new Map();
+    static var reexports: Map<String, String> = new Map();
+
+    static function typeKey(t: go.go.types.Type): String {
+        var obj = TypeHelper.typeAs(t, Named).obj();
+        var pkg = obj.value.pkg();
+        return pkg == null ? obj.value.name() : pkg.value.path() + "." + obj.value.name();
+    }
+
+    static function isHidden(t: go.go.types.Type): Bool {
+        if (!TypeHelper.isNamedType(t)) {
+            return false;
+        }
+
+        var pkg = TypeHelper.typeAs(t, Named).obj().value.pkg();
+        return pkg != null && !canReference(pkg.value.path());
+    }
+
+    public static function isReexport(t: go.go.types.Type, name: String): Bool {
+        var target = go.go.Types.unalias(t);
+        if (!isHidden(target)) {
+            return false;
+        }
+
+        var key = typeKey(target);
+        return reexports.exists(key) && reexports[key] == currentLib + "." + name;
+    }
 
     static function recordScopeNames(entry: Pointer<Package>): Void {
         var lib = entry.value.pkgPath;
         var scope = entry.value.types.value.scope().value;
         for (name in scope.names()) {
             Syntax.typeSwitch(scope.lookup(name),
-                TypeSwitch.typeCase((_: Pointer<go.go.types.TypeName>) -> {
+                TypeSwitch.typeCase((tn: Pointer<go.go.types.TypeName>) -> {
                     var className = toPascalCase(name);
                     while (generatedTypeNames.exists(lib + "\t" + className.toLowerCase())) {
                         className += "_";
                     }
                     haxeTypeNameCache[lib + "\t" + name] = className;
                     generatedTypeNames[lib + "\t" + className.toLowerCase()] = true;
+
+                    if (tn.value.isAlias() && tn.value.exported() && willGenerate(lib)) {
+                        var target = go.go.Types.unalias(tn.value.type());
+                        if (isHidden(target)) {
+                            var key = typeKey(target);
+                            if (!reexports.exists(key) || key.endsWith("." + name)) {
+                                reexports[key] = lib + "." + name;
+                            }
+                        }
+                    }
                 })
             );
         }
@@ -741,7 +777,8 @@ class Main {
             if (namedObj != null) {
                 var pkg = namedObj.value.pkg();
                 if (pkg != null && !canReference(pkg.value.path())) {
-                    return "Dynamic";
+                    var key = typeKey(t);
+                    return reexports.exists(key) ? resolvePath(reexports[key]) : "Dynamic";
                 }
             }
         }
