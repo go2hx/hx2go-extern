@@ -577,6 +577,7 @@ class Main {
                 }else{
                     buf.add(out.typedefStr);
                 }
+                buf.add(";");
             } else {
                 buf.add('{\n\n');
                 buf.add(out.consts.toString());
