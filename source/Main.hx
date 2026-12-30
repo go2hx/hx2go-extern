@@ -326,13 +326,13 @@ class Main {
 
         // temp work around for func fields (Logf, ParseFile) hitting a wrong nil cast
         var configPtr: Pointer<Config> = null;
-        Syntax.code(
+        untyped __go__(
             "{0} = &packages.Config{ Mode: packages.NeedName | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedSyntax | packages.NeedFiles | packages.NeedImports | packages.NeedDeps, Dir: {1}, Tests: false, Env: append(os.Environ(), \"CGO_ENABLED=1\") }",
             configPtr, modDir
         );
 
         if (!cgoBool) {
-            Syntax.code('{0}.BuildFlags = []string{"-compiled=false"}', configPtr);
+            untyped __go__('{0}.BuildFlags = []string{"-compiled=false"}', configPtr);
         }
 
         // go get accepts module@version, but Packages.load does not
@@ -434,10 +434,10 @@ class Main {
         for (name in scope.names()) {
             var obj = scope.lookup(name);
 
-            Syntax.code("switch {0}.(type) {", obj); // this is so bad :[
-            Syntax.code("case *types.TypeName:");
+            untyped __go__("switch {0}.(type) {", obj); // this is so bad :[
+            untyped __go__("case *types.TypeName:");
                 GenTypeName.gen(obj, getOutput);
-            Syntax.code("case *types.Func:"); {
+            untyped __go__("case *types.Func:"); {
                 if (!obj.exported()) {
                     continue;
                 }
@@ -455,7 +455,7 @@ class Main {
                 buf.add('    ' + genFunc(name, sig, recv == null) + '\n');
             }
 
-            Syntax.code("case *types.Var:"); {
+            untyped __go__("case *types.Var:"); {
                 if (!obj.exported()) {
                     continue;
                 }
@@ -472,7 +472,7 @@ class Main {
                 buf.add('    @:native("${name}") static var ${Sanitize.name(toHaxeCaseWithUnderscore(name))}: ${genType(type)};\n');
             }
 
-            Syntax.code("case *types.Const:"); {
+            untyped __go__("case *types.Const:"); {
                 var c = TypeHelper.typeAs(obj, go.go.types.Const);
 
                 if (!c.exported()) {
@@ -488,11 +488,11 @@ class Main {
                 buf.add('    @:native("${name}") static final ${Sanitize.name(toHaxeCaseWithUnderscore(name))}: ${genType(type)};\n');
             }
 
-            Syntax.code("default:"); {
+            untyped __go__("default:"); {
                 // trace(Reflect.typeOf(obj).string());
             }
 
-            Syntax.code("}");
+            untyped __go__("}");
             // trace(obj.name(), obj.type().string());
         }
 
