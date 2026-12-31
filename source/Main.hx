@@ -271,9 +271,16 @@ class Main {
     static var reexports: Map<String, String> = new Map();
 
     static function typeKey(t: go.go.types.Type): String {
-        var obj = TypeHelper.typeAs(t, Named).obj();
-        var pkg = obj.value.pkg();
-        return pkg == null ? obj.value.name() : pkg.value.path() + "." + obj.value.name();
+        return go.go.Types.typeString(t, null);
+    }
+
+    static function isGenericAlias(t: go.go.types.Type): Bool {
+        return TypeHelper.isAliasType(t) && TypeHelper.typeAs(t, Alias).typeParams() != null;
+    }
+
+    static function preferReexport(path: String, current: String, original: String): Bool {
+        var matches = path.endsWith(original);
+        return matches == current.endsWith(original) ? path < current : matches;
     }
 
     static function isHidden(t: go.go.types.Type): Bool {
@@ -308,12 +315,14 @@ class Main {
                     haxeTypeNameCache[lib + "\t" + name] = className;
                     generatedTypeNames[lib + "\t" + className.toLowerCase()] = true;
 
-                    if (tn.value.isAlias() && tn.value.exported() && willGenerate(lib)) {
+                    if (tn.value.isAlias() && tn.value.exported() && willGenerate(lib) && !isGenericAlias(tn.value.type())) {
                         var target = go.go.Types.unalias(tn.value.type());
                         if (isHidden(target)) {
                             var key = typeKey(target);
-                            if (!reexports.exists(key) || key.endsWith("." + name)) {
-                                reexports[key] = lib + "." + name;
+                            var path = lib + "." + name;
+                            var original = "." + TypeHelper.typeAs(target, Named).obj().value.name();
+                            if (!reexports.exists(key) || preferReexport(path, reexports[key], original)) {
+                                reexports[key] = path;
                             }
                         }
                     }

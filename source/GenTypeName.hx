@@ -21,7 +21,7 @@ class GenTypeName {
             resolvedTo = named.underlying();
         }
 
-        out.paramStr = typeParamsStr(t);
+        out.paramStr = typeParamsStr(type.type());
 
         if (TypeHelper.isInterfaceType(underlying)) {
             var iface = TypeHelper.typeAs(underlying, Interface);
@@ -65,7 +65,7 @@ class GenTypeName {
 
                 var tp = named.typeParams();
                 if (tp != null) {
-                    out.paramStr = typeParamsStr(t);
+                    out.paramStr = typeParamsStr(type.type());
                 }
 
                 for (i in 0...methodSet.len()) {
